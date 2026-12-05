@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ski stats</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="viz-root">
+  <header class="top">
+    <a class="brand" href="#/">Ski stats</a>
+    <div class="seg" id="season-filter" role="radiogroup" aria-label="Season"></div>
+    <div class="source">
+      <span id="source-label" class="muted"></span>
+      <a class="btn" href="#/help">How to export</a>
+      <label class="btn">Add files<input type="file" multiple hidden></label>
+      <label class="btn">Add folder<input type="file" webkitdirectory multiple hidden></label>
+      <button id="clear-btn" class="btn" type="button" hidden>Clear</button>
+    </div>
+  </header>
+
+  <main id="view"></main>
+
+  <div id="drop-hint" class="drop-hint" hidden>Drop .slopes files or a folder to add them</div>
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="parser.js"></script>
+<script src="charts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
