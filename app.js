@@ -48,54 +48,118 @@
   const filtered = () => sorted().filter(s => state.season === 'all' || seasonOf(s) === state.season);
 
   // ---------- loading ----------
-  async function addBuffer(buf, name) {
-    try {
-      const s = await SlopesParser.parseSlopes(buf, name);
-      if (state.sessions.has(s.id)) { state.duplicates.push(name); return; }
-      state.sessions.set(s.id, s);
-    } catch (e) {
-      console.error(name, e);
-      state.errors.push(`${name}: ${e.message}`);
-    }
+  // Every pick or drop is kept as a source, so Reload can read it again. `live` lists the
+  // source's files as they are now; `files` is the last list it gave, used when it can't be
+  // listed again. Folders opened as handles (Chromium) also pick up files added since.
+  const sources = [];
+  let busy = false;
+  let useHandles = true;
+  const isSlopes = f => /\.slopes$/i.test(f.name);
+  const dayCount = () => `${state.sessions.size} ski day${state.sessions.size === 1 ? '' : 's'} loaded`;
+
+  async function parseInto(target, files) {
+    await Promise.all(files.map(async f => {
+      try {
+        const s = await SlopesParser.parseSlopes(await f.arrayBuffer(), f.name);
+        if (target.sessions.has(s.id)) { target.duplicates.push(f.name); return; }
+        target.sessions.set(s.id, s);
+      } catch (e) {
+        console.error(f.name, e);
+        target.errors.push(e.name === 'NotReadableError'
+          ? `${f.name}: changed or moved since it was added, add it again to read it`
+          : `${f.name}: ${e.message}`);
+      }
+    }));
   }
 
-  async function addFiles(fileList) {
-    const files = [...fileList].filter(f => /\.slopes$/i.test(f.name));
+  async function sourceFiles(src) {
+    try { src.files = (await src.live()).filter(isSlopes); }
+    catch (e) { console.warn('Could not list source again, using the files read before', e); }
+    return src.files;
+  }
+
+  function setBusy(text) {
+    busy = !!text;
+    if (text) document.getElementById('source-label').textContent = text;
+    document.getElementById('reload-btn').disabled = busy;
+  }
+
+  async function addSource(live) {
+    if (busy) return;
+    setBusy('Reading…');
+    const src = { live, files: [] };
+    const files = await sourceFiles(src);
     if (!files.length) {
       state.errors.push('No .slopes files in what you picked.');
-      render();
+      setBusy(null); render();
       return;
     }
+    sources.push(src);
     const before = state.sessions.size;
-    document.getElementById('source-label').textContent = `Reading ${files.length} file${files.length > 1 ? 's' : ''}…`;
-    await Promise.all(files.map(async f => addBuffer(await f.arrayBuffer(), f.name)));
+    await parseInto(state, files);
     const added = state.sessions.size - before;
-    state.source = `${state.sessions.size} ski day${state.sessions.size === 1 ? '' : 's'} loaded` + (before && added ? ` (+${added})` : '');
-    render();
+    state.source = dayCount() + (before && added ? ` (+${added})` : '');
+    setBusy(null); render();
+  }
+
+  // Read every source again from scratch. The old data stays on screen until the new read is done.
+  async function reloadAll() {
+    if (busy || !sources.length) return;
+    setBusy('Reloading…');
+    const next = { sessions: new Map(), duplicates: [], errors: [] };
+    const lists = await Promise.all(sources.map(sourceFiles));
+    await parseInto(next, lists.flat());
+    const added = [...next.sessions.keys()].filter(id => !state.sessions.has(id)).length;
+    const removed = [...state.sessions.keys()].filter(id => !next.sessions.has(id)).length;
+    Object.assign(state, next);
+    const seasons = new Set(sorted().map(seasonOf));
+    if (state.season !== 'all' && !seasons.has(state.season)) state.season = 'all';
+    const diff = [added && `+${added}`, removed && `−${removed}`].filter(Boolean).join(', ');
+    state.source = `${dayCount()} · reloaded${diff ? ` (${diff})` : ''}`;
+    setBusy(null); render();
   }
 
   function clearAll() {
+    if (busy) return;
+    sources.length = 0;
     state.sessions.clear(); state.duplicates = []; state.errors = []; state.source = ''; state.season = 'all';
     if (location.hash && location.hash !== '#/') location.hash = '#/'; else render();
   }
 
-  // Files from a drop: plain files, or whole folders (walked recursively).
-  async function droppedFiles(dt) {
-    const entries = [...(dt.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
-    if (!entries.length) return [...dt.files];
+  // File System Access handles (Chromium): read fresh from disk on every call.
+  async function filesFromHandle(h) {
+    if (h.kind === 'file') return isSlopes(h) ? [await h.getFile()] : [];
     const out = [];
-    const walk = async entry => {
-      if (entry.isFile) { out.push(await new Promise((res, rej) => entry.file(res, rej))); return; }
-      if (!entry.isDirectory) return;
-      const reader = entry.createReader();
-      for (;;) {
-        const batch = await new Promise((res, rej) => reader.readEntries(res, rej));
-        if (!batch.length) break;
-        for (const e of batch) await walk(e);
-      }
-    };
-    for (const e of entries) await walk(e);
+    for await (const child of h.values()) out.push(...await filesFromHandle(child));
     return out;
+  }
+
+  // Older drag-and-drop entries (Safari, Firefox): folders are walked recursively.
+  async function filesFromEntry(entry) {
+    if (entry.isFile) return isSlopes(entry) ? [await new Promise((res, rej) => entry.file(res, rej))] : [];
+    if (!entry.isDirectory) return [];
+    const out = [];
+    const reader = entry.createReader();
+    for (;;) {
+      const batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+      if (!batch.length) break;
+      for (const e of batch) out.push(...await filesFromEntry(e));
+    }
+    return out;
+  }
+
+  // Must run synchronously inside the drop event: the browser forgets the items afterwards.
+  function dropSource(dt) {
+    const items = [...(dt.items || [])].filter(i => i.kind === 'file');
+    const handles = Promise.all(items.map(i => (i.getAsFileSystemHandle ? i.getAsFileSystemHandle().catch(() => null) : null)));
+    const entries = items.map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+    const files = [...dt.files];
+    return async () => {
+      const hs = (await handles).filter(Boolean);
+      if (hs.length) return (await Promise.all(hs.map(filesFromHandle))).flat();
+      if (entries.length) return (await Promise.all(entries.map(filesFromEntry))).flat();
+      return files;
+    };
   }
 
   // ---------- aggregates ----------
@@ -581,6 +645,7 @@
     renderSeasonFilter();
     document.getElementById('source-label').textContent = state.source;
     document.getElementById('clear-btn').hidden = !state.sessions.size;
+    document.getElementById('reload-btn').hidden = !sources.length;
     const m = /^#\/day\/([^/]+)(?:\/(\d+))?/.exec(location.hash);
     if (m) renderDay(decodeURIComponent(m[1]), m[2] ? +m[2] : null);
     else if (location.hash === '#/help') document.getElementById('view').innerHTML = `<nav class="day-nav"><a href="#/">← Back</a></nav>${helpHtml()}`;
@@ -590,15 +655,37 @@
   window.addEventListener('hashchange', render);
 
   // ---------- file pickers & drag-drop ----------
+  // Where the browser can (Chromium on desktop), open files and folders as handles, so Reload
+  // reads them fresh from disk. Elsewhere the plain <input type=file> is used.
   function bindPicker(input) {
-    input.addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); });
+    input.addEventListener('change', e => {
+      const f = [...e.target.files]; e.target.value = '';
+      if (f.length) addSource(async () => f);
+    });
+    const folder = input.hasAttribute('webkitdirectory');
+    if (!(folder ? window.showDirectoryPicker : window.showOpenFilePicker)) return;
+    input.closest('label').addEventListener('click', async e => {
+      if (!useHandles) return; // a handle picker failed before: let the label open the plain one
+      e.preventDefault();
+      let picked;
+      try {
+        picked = folder
+          ? [await window.showDirectoryPicker({ id: 'slopes' })]
+          : await window.showOpenFilePicker({ id: 'slopes', multiple: true, types: [{ description: 'Slopes logs', accept: { 'application/octet-stream': ['.slopes'] } }] });
+      } catch (err) {
+        if (err.name !== 'AbortError') { console.warn(err); useHandles = false; input.click(); }
+        return;
+      }
+      addSource(async () => (await Promise.all(picked.map(filesFromHandle))).flat());
+    });
   }
   document.querySelectorAll('header input[type=file]').forEach(bindPicker);
+  document.getElementById('reload-btn').addEventListener('click', reloadAll);
   document.getElementById('clear-btn').addEventListener('click', clearAll);
   const hint = document.getElementById('drop-hint');
   window.addEventListener('dragover', e => { e.preventDefault(); hint.hidden = false; });
   window.addEventListener('dragleave', e => { if (!e.relatedTarget) hint.hidden = true; });
-  window.addEventListener('drop', async e => { e.preventDefault(); hint.hidden = true; addFiles(await droppedFiles(e.dataTransfer)); });
+  window.addEventListener('drop', e => { e.preventDefault(); hint.hidden = true; addSource(dropSource(e.dataTransfer)); });
 
   render();
 })();

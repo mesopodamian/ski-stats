@@ -70,6 +70,7 @@ code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: 
 }
 .btn:hover { background: var(--wash); }
 a.btn:hover { text-decoration: none; }
+.btn:disabled { opacity: .5; cursor: default; }
 
 .seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--wash); border: 1px solid var(--border); flex-wrap: wrap; }
 .seg button {

@@ -6,6 +6,11 @@ Open `index.html` in a browser, then drop `.slopes` files or a whole folder onto
 or use **Add files** / **Add folder**. Files are read only in that browser tab: nothing is
 uploaded or saved, and reloading the page starts empty again.
 
+**Reload** reads everything you added again, for example after exporting another day into the
+same folder. In Chrome and Edge on a computer it picks up files added to or removed from a folder
+since you added it. In other browsers it reads the same files again, so add new files with
+**Add files** / **Add folder** instead.
+
 ## Getting your logs out of Slopes
 
 Slopes exports one recorded day at a time. Repeat these steps for each day you want to see.
