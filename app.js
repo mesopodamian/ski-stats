@@ -45,7 +45,14 @@
   }
 
   const sorted = () => [...state.sessions.values()].sort((a, b) => a.start - b.start);
-  const filtered = () => sorted().filter(s => state.season === 'all' || seasonOf(s) === state.season);
+  // A day recorded today, by the date where it was recorded and the date on this device.
+  function isToday(s) {
+    const d = local(s.start, s.tz), now = new Date();
+    return d.getUTCFullYear() === now.getFullYear() && d.getUTCMonth() === now.getMonth() && d.getUTCDate() === now.getDate();
+  }
+  // state.season: 'all', 'today' or a season like '2025/26'.
+  const inFilter = s => state.season === 'all' || (state.season === 'today' ? isToday(s) : seasonOf(s) === state.season);
+  const filtered = () => sorted().filter(inFilter);
 
   // ---------- loading ----------
   // Every pick or drop is kept as a source, so Reload can read it again. `live` lists the
@@ -112,8 +119,6 @@
     const added = [...next.sessions.keys()].filter(id => !state.sessions.has(id)).length;
     const removed = [...state.sessions.keys()].filter(id => !next.sessions.has(id)).length;
     Object.assign(state, next);
-    const seasons = new Set(sorted().map(seasonOf));
-    if (state.season !== 'all' && !seasons.has(state.season)) state.season = 'all';
     const diff = [added && `+${added}`, removed && `−${removed}`].filter(Boolean).join(', ');
     state.source = `${dayCount()} · reloaded${diff ? ` (${diff})` : ''}`;
     setBusy(null); render();
@@ -223,11 +228,12 @@
 
   function renderSeasonFilter() {
     const seasons = [...new Set(sorted().map(seasonOf))];
-    const opts = [['all', 'All seasons'], ...seasons.map(s => [s, s])];
+    const today = sorted().some(isToday);
+    const opts = [['all', 'All seasons'], ...(today ? [['today', 'Today']] : []), ...seasons.map(s => [s, s])];
     if (!opts.some(([v]) => v === state.season)) state.season = 'all';
     const el = document.getElementById('season-filter');
     el.outerHTML = seg('season-filter', opts, state.season);
-    document.getElementById('season-filter').hidden = seasons.length < 2;
+    document.getElementById('season-filter').hidden = seasons.length < 2 && !today;
     bindSeg('season-filter', v => { state.season = v; if (location.hash.startsWith('#/day/')) location.hash = '#/'; else render(); });
   }
 
