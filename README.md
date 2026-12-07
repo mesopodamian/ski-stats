@@ -8,8 +8,9 @@ uploaded or saved, and reloading the page starts empty again.
 
 **Reload** reads everything you added again, for example after exporting another day into the
 same folder. In Chrome and Edge on a computer it picks up files added to or removed from a folder
-since you added it. In other browsers it reads the same files again, so add new files with
-**Add files** / **Add folder** instead.
+since you added it. In other desktop browsers it reads the same files again, so add new files with
+**Add files** / **Add folder** instead. On a phone, Reload opens the folder picker, the same as
+**Add folder**: pick your Slopes folder again and new or re-exported days replace the loaded ones.
 
 ## Getting your logs out of Slopes
 
@@ -32,7 +33,7 @@ Then drop the files onto the page. Keeping them all in one folder lets you add t
 with **Add folder** or by dropping the folder.
 
 The page also works in a phone browser: tap **Choose files** and pick the exported files.
-Picking a whole folder only works in desktop browsers.
+Picking a whole folder works on iPhone with iOS 18.4 or later; on older versions, pick the files.
 
 The app only reads **Slopes File** exports, not GPX or KMZ.
 

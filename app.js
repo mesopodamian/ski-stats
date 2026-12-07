@@ -313,7 +313,7 @@
         </div>
       </div>
       <p class="muted small">Keep the files in one folder to add them all at once with <b>Add folder</b>, or by dropping the folder.
-        On a phone, open this page and tap <b>Choose files</b>; picking a whole folder only works in desktop browsers.
+        On a phone, open this page and tap <b>Choose files</b>, or <b>Choose folder</b> on iPhone with iOS 18.4 or later.
         The app only reads <b>Slopes File</b> exports, not GPX or KMZ.</p>
     </section>`;
   }
@@ -725,7 +725,13 @@
   menu.addEventListener('click', e => { if (e.target.closest('.btn')) setMenu(false); });
   document.addEventListener('click', e => { if (!menu.contains(e.target) && !menuBtn.contains(e.target)) setMenu(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('open')) { setMenu(false); menuBtn.focus(); } });
-  document.getElementById('reload-btn').addEventListener('click', reloadAll);
+  // Phones can't read a picked file again (iPhone Safari copies it at the moment it's picked), so
+  // there Reload opens the folder picker instead; each day in the new pick replaces the loaded one.
+  const reloadBtn = document.getElementById('reload-btn');
+  const folderInput = document.querySelector('header input[webkitdirectory]');
+  const reloadPicks = !window.showDirectoryPicker && matchMedia('(pointer: coarse)').matches;
+  if (reloadPicks) reloadBtn.title = 'Pick your Slopes folder again to load new or updated days';
+  reloadBtn.addEventListener('click', () => (reloadPicks ? folderInput.click() : reloadAll()));
   document.getElementById('clear-btn').addEventListener('click', clearAll);
   const hint = document.getElementById('drop-hint');
   window.addEventListener('dragover', e => { e.preventDefault(); hint.hidden = false; });
