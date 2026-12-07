@@ -49,6 +49,9 @@ python3 -m http.server 8765
 - `app.js`: overview and per-day views
 
 Sessions with the same Slopes ID (for example the same day exported twice) are counted once.
+Adding a day that's already loaded replaces it with the newly added copy, so to update a day
+(for example on an iPhone, where Reload can't see changed files) export it again and add it.
+If one pick holds the same day twice, the more complete copy is used.
 Maps use OpenStreetMap / OpenTopoMap / OpenSnowMap tiles, so they need internet access.
 
 ## Deploying

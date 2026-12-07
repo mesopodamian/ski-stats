@@ -4,7 +4,7 @@
 
   const state = {
     sessions: new Map(),   // id -> session
-    duplicates: [],        // file names skipped because their session id was already loaded
+    duplicates: [],        // file names skipped: the same day twice in one pick (the fuller copy is used)
     errors: [],
     season: 'all',
     dayMetric: 'runs',
@@ -64,19 +64,43 @@
   const isSlopes = f => /\.slopes$/i.test(f.name);
   const dayCount = () => `${state.sessions.size} ski day${state.sessions.size === 1 ? '' : 's'} loaded`;
 
-  async function parseInto(target, files) {
-    await Promise.all(files.map(async f => {
+  // Parse files in parallel. Results keep the files' order; unreadable files go to `errors`.
+  async function parseFiles(files, errors) {
+    const out = await Promise.all(files.map(async f => {
       try {
-        const s = await SlopesParser.parseSlopes(await f.arrayBuffer(), f.name);
-        if (target.sessions.has(s.id)) { target.duplicates.push(f.name); return; }
-        target.sessions.set(s.id, s);
+        return await SlopesParser.parseSlopes(await f.arrayBuffer(), f.name);
       } catch (e) {
         console.error(f.name, e);
-        target.errors.push(e.name === 'NotReadableError'
+        errors.push(e.name === 'NotReadableError'
           ? `${f.name}: changed or moved since it was added, add it again to read it`
           : `${f.name}: ${e.message}`);
+        return null;
       }
     }));
+    return out.filter(Boolean);
+  }
+
+  // Two copies of one day in the same pick (say, exported twice into a folder): keep the fuller one.
+  const fuller = (a, b) => (b.end > a.end || (b.end === a.end && b.gps.t.length > a.gps.t.length) ? b : a);
+  const sameData = (a, b) => a.end === b.end && a.gps.t.length === b.gps.t.length
+    && a.actions.length === b.actions.length && a.location === b.location;
+
+  // Merge one pick into `target`. A day that an earlier pick already loaded is replaced, since
+  // the later pick is the newer export (on iPhone, re-adding a file is the only way to update it).
+  function mergePick(target, sessions) {
+    const pick = new Map();
+    for (const s of sessions) {
+      const had = pick.get(s.id);
+      if (had) target.duplicates.push(fuller(had, s) === s ? had.file : s.file);
+      pick.set(s.id, had ? fuller(had, s) : s);
+    }
+    let added = 0, updated = 0;
+    for (const [id, s] of pick) {
+      const old = target.sessions.get(id);
+      if (!old) added++; else if (!sameData(old, s)) updated++;
+      target.sessions.set(id, s);
+    }
+    return { added, updated };
   }
 
   async function sourceFiles(src) {
@@ -103,9 +127,9 @@
     }
     sources.push(src);
     const before = state.sessions.size;
-    await parseInto(state, files);
-    const added = state.sessions.size - before;
-    state.source = dayCount() + (before && added ? ` (+${added})` : '');
+    const { added, updated } = mergePick(state, await parseFiles(files, state.errors));
+    const diff = [before && added && `+${added}`, updated && `${updated} updated`].filter(Boolean).join(', ');
+    state.source = dayCount() + (diff ? ` (${diff})` : '');
     setBusy(null); render();
   }
 
@@ -115,11 +139,13 @@
     setBusy('Reloading…');
     const next = { sessions: new Map(), duplicates: [], errors: [] };
     const lists = await Promise.all(sources.map(sourceFiles));
-    await parseInto(next, lists.flat());
+    const parsed = await Promise.all(lists.map(files => parseFiles(files, next.errors)));
+    for (const sessions of parsed) mergePick(next, sessions); // in pick order: later picks win
     const added = [...next.sessions.keys()].filter(id => !state.sessions.has(id)).length;
     const removed = [...state.sessions.keys()].filter(id => !next.sessions.has(id)).length;
+    const updated = [...next.sessions].filter(([id, n]) => state.sessions.has(id) && !sameData(state.sessions.get(id), n)).length;
     Object.assign(state, next);
-    const diff = [added && `+${added}`, removed && `−${removed}`].filter(Boolean).join(', ');
+    const diff = [added && `+${added}`, removed && `−${removed}`, updated && `${updated} updated`].filter(Boolean).join(', ');
     state.source = `${dayCount()} · reloaded${diff ? ` (${diff})` : ''}`;
     setBusy(null); render();
   }
@@ -326,7 +352,7 @@
     const groupRows = [...groups.values()].sort((a, b) => b.days - a.days || b.runs - a.runs);
 
     const notes = [];
-    if (state.duplicates.length) notes.push(`Skipped ${state.duplicates.length} duplicate file${state.duplicates.length > 1 ? 's' : ''} (same session already loaded): ${state.duplicates.map(esc).join(', ')}`);
+    if (state.duplicates.length) notes.push(`Skipped ${state.duplicates.length} duplicate file${state.duplicates.length > 1 ? 's' : ''} (a day added twice at once, the more complete copy is used): ${state.duplicates.map(esc).join(', ')}`);
     if (state.errors.length) notes.push(`Could not read: ${state.errors.map(esc).join('; ')}`);
 
     view.innerHTML = `
