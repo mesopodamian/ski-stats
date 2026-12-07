@@ -30,6 +30,11 @@ jobs:
           mkdir _site
           cp index.html app.js parser.js charts.js style.css _site/
 
+      # GitHub Pages lets browsers cache every file for 10 minutes. Tagging the CSS and script
+      # links with the commit makes a new deploy load its own files, not a mix of old and new.
+      - name: Tag asset links with the commit
+        run: sed -i "s/?v=dev/?v=${GITHUB_SHA::7}/g" _site/index.html
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v4
