@@ -680,6 +680,15 @@
     });
   }
   document.querySelectorAll('header input[type=file]').forEach(bindPicker);
+
+  // Phone menu: ••• opens it; picking an item, clicking elsewhere or Escape closes it.
+  const menu = document.getElementById('menu');
+  const menuBtn = document.getElementById('menu-btn');
+  const setMenu = open => { menu.classList.toggle('open', open); menuBtn.setAttribute('aria-expanded', String(open)); };
+  menuBtn.addEventListener('click', () => setMenu(!menu.classList.contains('open')));
+  menu.addEventListener('click', e => { if (e.target.closest('.btn')) setMenu(false); });
+  document.addEventListener('click', e => { if (!menu.contains(e.target) && !menuBtn.contains(e.target)) setMenu(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('open')) { setMenu(false); menuBtn.focus(); } });
   document.getElementById('reload-btn').addEventListener('click', reloadAll);
   document.getElementById('clear-btn').addEventListener('click', clearAll);
   const hint = document.getElementById('drop-hint');

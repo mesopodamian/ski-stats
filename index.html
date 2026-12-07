@@ -14,10 +14,16 @@
     <div class="seg" id="season-filter" role="radiogroup" aria-label="Season"></div>
     <div class="source">
       <span id="source-label" class="muted"></span>
-      <label class="btn">Add files<input type="file" multiple hidden></label>
-      <label class="btn">Add folder<input type="file" webkitdirectory multiple hidden></label>
       <button id="reload-btn" class="btn" type="button" title="Read the added files and folders again" hidden>Reload</button>
-      <button id="clear-btn" class="btn" type="button" hidden>Clear</button>
+      <button id="menu-btn" class="btn menu-toggle" type="button" aria-label="More" aria-haspopup="true" aria-expanded="false" aria-controls="menu">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/></svg>
+      </button>
+      <!-- On wide screens these sit in the bar; on phones they fold into a menu behind #menu-btn. -->
+      <div id="menu" class="menu">
+        <label class="btn">Add files<input type="file" multiple hidden></label>
+        <label class="btn">Add folder<input type="file" webkitdirectory multiple hidden></label>
+        <button id="clear-btn" class="btn" type="button" hidden>Clear</button>
+      </div>
     </div>
   </header>
 

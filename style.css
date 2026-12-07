@@ -53,7 +53,7 @@ code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: 
 
 /* header */
 .top {
-  position: sticky; top: 0; z-index: 1000;
+  position: sticky; top: 0; z-index: 1100; /* above Leaflet controls (1000) */
   display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
   padding: 10px 24px;
   background: var(--surface-1);
@@ -71,6 +71,34 @@ code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: 
 .btn:hover { background: var(--wash); }
 a.btn:hover { text-decoration: none; }
 .btn:disabled { opacity: .5; cursor: default; }
+
+/* Header buttons: in the bar on wide screens, in a menu behind ••• on phones. Reload stays in the bar. */
+.source { position: relative; }
+.menu { display: contents; }
+.menu-toggle { display: none; }
+.menu #clear-btn { order: 2; }
+#reload-btn { order: 1; }
+@media (max-width: 640px) {
+  .top { padding: 10px 16px; gap: 10px; }
+  /* One row: name, status (shortened with … if needed), Reload, •••. Seasons get their own row. */
+  .source { flex: 1 1 0; min-width: 0; }
+  #source-label { flex: 1 1 auto; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #season-filter { order: 2; flex-basis: 100%; }
+  #season-filter button { flex: 1 1 auto; }
+  #reload-btn { order: 0; }
+  .menu-toggle { display: inline-flex; align-items: center; padding: 5px 8px; }
+  .menu-toggle svg { fill: currentColor; }
+  .menu {
+    display: none;
+    position: absolute; top: calc(100% + 6px); right: 0; min-width: 170px;
+    flex-direction: column; gap: 2px; padding: 4px;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14);
+  }
+  .menu.open { display: flex; }
+  .menu .btn { border: 0; font-size: 14px; padding: 10px 12px; text-align: left; border-radius: 6px; }
+  .menu .btn[hidden] { display: none; }
+}
 
 .seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--wash); border: 1px solid var(--border); flex-wrap: wrap; }
 .seg button {
