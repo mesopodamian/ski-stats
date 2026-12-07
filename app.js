@@ -687,6 +687,10 @@
   }
   document.querySelectorAll('header input[type=file]').forEach(bindPicker);
 
+  // iPhone Safari ignores user-scalable=no; cancelling its pinch gesture stops the page zooming.
+  // Leaflet reads touch and pointer events, not these, so pinching a map still zooms the map.
+  for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, e => e.preventDefault());
+
   // Phone menu: ••• opens it; picking an item, clicking elsewhere or Escape closes it.
   const menu = document.getElementById('menu');
   const menuBtn = document.getElementById('menu-btn');

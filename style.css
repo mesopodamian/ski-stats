@@ -37,6 +37,8 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
+/* No pinch or double-tap zoom on the page, only scrolling. Maps keep their own zoom (Leaflet sets touch-action: none). */
+html { touch-action: pan-x pan-y; }
 body { background: var(--page); }
 .viz-root {
   min-height: 100vh;
